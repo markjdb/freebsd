@@ -24,6 +24,7 @@ ${PACKAGE}FILES+=	utils.subr
 
 ATF_TESTS_C+=	harness_test
 ATF_TESTS_C+=	mem_access_test
+ATF_TESTS_C+=	mem_seg_test
 
 # Every program links the harness, whose objects bsd.progs.mk builds once.
 .for t in ${ATF_TESTS_C}
@@ -45,6 +46,8 @@ CFLAGS+=	-mno-red-zone
 CFLAGS+=	-I${.CURDIR} -I${.CURDIR}/${MACHINE_CPUARCH}
 LIBADD+=	vmmapi
 LIBADD.mem_access_test+=	pthread
+# kinfo_getvmmap(3), to check the host's view of guest memory.
+LIBADD.mem_seg_test+=	util
 
 # Guest code runs from a copy of the test binary, where libc and with it the
 # stack protector's canary are not mapped.  Fortified string functions would
