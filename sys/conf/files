@@ -3986,6 +3986,8 @@ kern/kern_switch.c		standard
 kern/kern_sx.c			standard
 kern/kern_synch.c		standard
 kern/kern_syscalls.c		standard
+kern/kern_syscov.c		optional syscov			\
+	compile-with "${NOSAN_C} ${MSAN_CFLAGS}"
 kern/kern_sysctl.c		standard
 kern/kern_tc.c			standard
 kern/kern_thr.c			standard

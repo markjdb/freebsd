@@ -101,6 +101,7 @@ KCSAN_ENABLED!= grep KCSAN opt_global.h || true ; echo
 KMSAN_ENABLED!= grep KMSAN opt_global.h || true ; echo
 KUBSAN_ENABLED!=	grep KUBSAN opt_global.h || true ; echo
 COVERAGE_ENABLED!=	grep COVERAGE opt_global.h || true ; echo
+SYSCOV_ENABLED!=	grep SYSCOV opt_global.h || true ; echo
 
 GCOV_ENABLED!=	grep GCOV opt_global.h || true ; echo
 .if !empty(GCOV_ENABLED)

@@ -294,7 +294,7 @@ SAN_CFLAGS+=	-fsanitize=undefined
 .if !empty(COVERAGE_ENABLED)
 .if ${COMPILER_TYPE} == "clang" || \
     (${COMPILER_TYPE} == "gcc" && ${COMPILER_VERSION} >= 80100)
-SAN_CFLAGS+=	-fsanitize-coverage=trace-pc,trace-cmp
+SAN_CFLAGS+=	-fsanitize-coverage=${SYSCOV_ENABLED:Dno-prune,}trace-pc,trace-cmp
 .else
 SAN_CFLAGS+=	-fsanitize-coverage=trace-pc
 .endif
