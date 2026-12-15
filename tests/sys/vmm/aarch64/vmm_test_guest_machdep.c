@@ -53,10 +53,16 @@ _Static_assert(sizeof(struct trapframe) == 288 &&
 void
 vmm_guest_trap(struct trapframe *tf, uint64_t index)
 {
+	uint64_t args[4];
+	int vector;
 
-	GUEST_UCALL(.cmd = UCALL_EXCEPTION, .args = { index, tf->tf_esr,
-	    tf->tf_elr, tf->tf_far });
-	vmm_guest_halt();
+	args[0] = index;
+	args[1] = tf->tf_esr;
+	args[2] = tf->tf_elr;
+	args[3] = tf->tf_far;
+	/* Only synchronous exceptions from the current EL with SPx. */
+	vector = index == 4 ? (int)ESR_ELx_EXCEPTION(tf->tf_esr) : -1;
+	vmm_guest_exception(tf, vector, args);
 }
 
 void

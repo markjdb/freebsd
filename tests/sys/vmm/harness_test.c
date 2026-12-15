@@ -24,6 +24,18 @@
 /* Never mapped: the test binary is loaded far above it. */
 #define	UNMAPPED_VA	0x1000UL
 
+#if defined(__amd64__)
+#define	UNDEF_INSN	"ud2"
+#define	UNDEF_VECTOR	IDT_UD
+#define	SKIP_UNDEF(tf)	((tf)->tf_rip += 2)
+#define	FAULT_VECTOR	IDT_PF
+#elif defined(__aarch64__)
+#define	UNDEF_INSN	"udf #0"
+#define	UNDEF_VECTOR	EXCP_UNKNOWN
+#define	SKIP_UNDEF(tf)	((tf)->tf_elr += 4)
+#define	FAULT_VECTOR	EXCP_DATA_ABORT
+#endif
+
 typedef void host_fn_t(struct vmm_test_vcpu *);
 
 static int failure_fd = -1;
@@ -174,6 +186,76 @@ ATF_TC_BODY(exception_unhandled, tc)
 #endif
 }
 
+static void
+guest_capture_undef(void)
+{
+
+	vmm_guest_capture_exception(UNDEF_VECTOR);
+	__asm __volatile(UNDEF_INSN);
+	GUEST_ASSERT_EQ(vmm_guest_captured.count, 1);
+}
+
+/*
+ * The host can change a captured exception's frame, here to skip the
+ * faulting instruction, and the guest returns from the exception with it.
+ */
+ATF_TC_WITHOUT_HEAD(capture_resume);
+ATF_TC_BODY(capture_resume, tc)
+{
+	struct vmm_test_vcpu *vcpu;
+	struct trapframe *tf;
+
+	(void)vmm_test_vm_create_with_vcpu(guest_capture_undef, &vcpu);
+	tf = vmm_test_run_expect_exception(vcpu, UNDEF_VECTOR);
+	SKIP_UNDEF(tf);
+	vmm_test_run_until_done(vcpu);
+}
+
+static void
+guest_capture_nothing(void)
+{
+
+	vmm_guest_capture_exception(UNDEF_VECTOR);
+}
+
+static void
+host_expect_fault(struct vmm_test_vcpu *vcpu)
+{
+
+	(void)vmm_test_run_expect_exception(vcpu, FAULT_VECTOR);
+}
+
+static void
+host_expect_undef(struct vmm_test_vcpu *vcpu)
+{
+
+	(void)vmm_test_run_expect_exception(vcpu, UNDEF_VECTOR);
+}
+
+/* Capturing another exception, or none, fails the test case. */
+ATF_TC_WITHOUT_HEAD(capture_unexpected);
+ATF_TC_BODY(capture_unexpected, tc)
+{
+
+#if defined(__amd64__)
+	expect_failure(guest_capture_undef, host_expect_fault,
+	    (const char *const []){
+	    "expected captured #PF, got captured exception #UD at rip 0x",
+	    NULL });
+	expect_failure(guest_capture_nothing, host_expect_undef,
+	    (const char *const []){
+	    "expected captured #UD, got DONE ucall from ", NULL });
+#elif defined(__aarch64__)
+	expect_failure(guest_capture_undef, host_expect_fault,
+	    (const char *const []){ "expected captured data abort, got "
+	    "captured exception undefined instruction (EC 0, ESR 0x2000000) "
+	    "at pc 0x", NULL });
+	expect_failure(guest_capture_nothing, host_expect_undef,
+	    (const char *const []){ "expected captured undefined "
+	    "instruction, got DONE ucall from ", NULL });
+#endif
+}
+
 static uint64_t shared_value;
 static uint8_t shared_pages[2 * PAGE_SIZE] __aligned(PAGE_SIZE);
 
@@ -226,6 +308,8 @@ ATF_TP_ADD_TCS(tp)
 	ATF_TP_ADD_TC(tp, unexpected_exit);
 	ATF_TP_ADD_TC(tp, unexpected_ucall);
 	ATF_TP_ADD_TC(tp, exception_unhandled);
+	ATF_TP_ADD_TC(tp, capture_resume);
+	ATF_TP_ADD_TC(tp, capture_unexpected);
 	ATF_TP_ADD_TC(tp, guest_var);
 	return (atf_no_error());
 }

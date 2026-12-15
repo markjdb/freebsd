@@ -32,6 +32,7 @@ static const char *const ucall_names[] = {
 	[UCALL_DONE] = "DONE",
 	[UCALL_ABORT] = "ABORT",
 	[UCALL_EXCEPTION] = "EXCEPTION",
+	[UCALL_CAPTURE] = "CAPTURE",
 };
 
 /* The test binary's loadable segments, as mapped in this process. */
@@ -380,6 +381,10 @@ vmm_test_fail_exit(struct vmm_test_vcpu *vcpu, const char *why)
 	char desc[256], filebuf[40];
 
 	uc = &vcpu->ucall;
+	if (uc->cmd == UCALL_CAPTURE) {
+		vmm_test_md_describe_exception(uc, desc, sizeof(desc));
+		vmm_test_fail("%s, got captured exception %s", why, desc);
+	}
 	if (uc->cmd != UCALL_NONE) {
 		vmm_test_fail("%s, got %s ucall from %s:%d", why,
 		    ucall_name(uc->cmd),
@@ -425,4 +430,22 @@ vmm_test_run_expect_exit(struct vmm_test_vcpu *vcpu, enum vm_exitcode exitcode)
 		vmm_test_fail_exit(vcpu, why);
 	}
 	return (&vcpu->exit);
+}
+
+struct trapframe *
+vmm_test_run_expect_exception(struct vmm_test_vcpu *vcpu, int vector)
+{
+	struct vmm_guest_capture *captured;
+	char why[64], expected[32];
+
+	(void)vmm_test_run(vcpu, false);
+	if (vcpu->ucall.cmd != UCALL_CAPTURE ||
+	    vmm_test_md_exception_vector(&vcpu->ucall) != vector) {
+		vmm_test_md_vector_name(vector, expected, sizeof(expected));
+		(void)snprintf(why, sizeof(why), "expected captured %s",
+		    expected);
+		vmm_test_fail_exit(vcpu, why);
+	}
+	captured = VMM_TEST_GUEST_VAR(vcpu->vm, vmm_guest_captured);
+	return (&captured->frame);
 }

@@ -52,12 +52,15 @@ _Static_assert(sizeof(struct trapframe) == 192 &&
 void
 vmm_guest_trap(struct trapframe *tf)
 {
+	uint64_t args[4];
 
 	if (tf->tf_trapno == IDT_PF)
 		tf->tf_addr = rcr2();
-	GUEST_UCALL(.cmd = UCALL_EXCEPTION, .args = { tf->tf_trapno,
-	    tf->tf_err, tf->tf_rip, tf->tf_addr });
-	vmm_guest_halt();
+	args[0] = tf->tf_trapno;
+	args[1] = tf->tf_err;
+	args[2] = tf->tf_rip;
+	args[3] = tf->tf_addr;
+	vmm_guest_exception(tf, tf->tf_trapno, args);
 }
 
 /* A ucall is a 4-byte OUT to the ucall port with %rdi pointing at it. */
